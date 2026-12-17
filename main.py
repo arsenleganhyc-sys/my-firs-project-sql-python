@@ -1,15 +1,18 @@
-import sqlite3
+from orders import (
+    get_orders,
+    create_order,
+    add_order_item,
+    get_order_details,
+    update_order_status
+)
 
-connection = sqlite3.connect("store.db")
-cursor = connection.cursor()
+create_order(1)
 
-connection.execute("PRAGMA foreign_keys = ON")
+details = get_order_details(4)
+orders = get_orders()
+print(orders)
+print(details)
 
-
-cursor.execute("SELECT name FROM sqlite_master WHERE type='table'")
-print(cursor.fetchall())
-
-connection.commit()
 
 
 
