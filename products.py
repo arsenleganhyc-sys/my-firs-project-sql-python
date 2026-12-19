@@ -16,17 +16,32 @@ def add_product(name,price,stock):
     connection = connect_db()
     cursor = connection.cursor()
 
-    cursor.execute("""
-    insert into products(name,price,stock)
-    values (?,?,?)
-    """, (name,price,stock))
+    if price <= 0:
+        connection.close()
+        print("Negative num")
+        return
+    else:
+        if stock < 0:
+            connection.close()
+            print("Negative num")
+            return
+        else:
+            cursor.execute("""
+            insert into products(name,price,stock)
+            values (?,?,?)
+            """, (name,price,stock))
 
-    connection.commit()
-    connection.close()
+            connection.commit()
+            connection.close()
 
 def update_product(product_id,new_stock):
     connection = connect_db()
     cursor = connection.cursor()
+
+    if new_stock < 0:
+        connection.close()
+        print("negative stock")
+        return
 
     cursor.execute("""
         update products

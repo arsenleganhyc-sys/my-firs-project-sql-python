@@ -52,31 +52,36 @@ def add_order_item(order_id,product_id,quantity):
         print("Product not found")
         connection.close()
         return
+
+    cursor.execute("""
+    select orders.status from orders
+    where id = ?
+    """, (order_id,))
+
+    order = cursor.fetchone()
+
+    if order is None:
+        print("order not found")
+        connection.close()
+        return
+
+    if order[0] != "pending":
+        print("order already completed")
+        connection.close()
+        return
+    
     else:
-
         cursor.execute("""
-        select id from orders
-        where id = ?
-        """, (order_id,))
+            insert into order_items(order_id,product_id,quantity,price)
+            values (?,?,?, (
+                select price
+                from products
+                where id = ?
+            ))
+        """, (order_id,product_id,quantity,product_id))
 
-        order = cursor.fetchone()
-
-        if order is None:
-            print("Order not found")
-            connection.close()
-            return
-        else:
-            cursor.execute("""
-                insert into order_items(order_id,product_id,quantity,price)
-                values (?,?,?, (
-                    select price
-                    from products
-                    where id = ?
-                ))
-            """, (order_id,product_id,quantity,product_id))
-
-            connection.commit()
-            connection.close()
+        connection.commit()
+        connection.close()
 
 
 def get_order_details(order_id):
@@ -100,11 +105,16 @@ def update_order_status(order_id, new_status):
     connection = connect_db()
     cursor = connection.cursor()
 
-    cursor.execute("""
-    update orders
-    set status = ?
-    where id = ?
-    """, (new_status,order_id))
+    if new_status != "pending" and new_status != "completed":
+        connection.close()
+        print("invalid status")
+        return
+    else:
+        cursor.execute("""
+        update orders
+        set status = ?
+        where id = ?
+        """, (new_status,order_id))
 
-    connection.commit()
-    connection.close()
+        connection.commit()
+        connection.close()
