@@ -54,6 +54,18 @@ def add_order_item(order_id,product_id,quantity):
         return
 
     cursor.execute("""
+    select stock from products
+    where id = ?
+    """, (product_id,))
+
+    stock = cursor.fetchone()
+
+    if quantity > stock[0]:
+        connection.close()
+        print("not in stock")
+        return
+
+    cursor.execute("""
     select orders.status from orders
     where id = ?
     """, (order_id,))
@@ -71,17 +83,30 @@ def add_order_item(order_id,product_id,quantity):
         return
     
     else:
-        cursor.execute("""
-            insert into order_items(order_id,product_id,quantity,price)
-            values (?,?,?, (
-                select price
-                from products
-                where id = ?
-            ))
-        """, (order_id,product_id,quantity,product_id))
+        try:
+            cursor.execute("""
+                insert into order_items(order_id,product_id,quantity,price)
+                values (?,?,?, (
+                    select price
+                    from products
+                    where id = ?
+                ))
+            """, (order_id,product_id,quantity,product_id))
 
-        connection.commit()
-        connection.close()
+            cursor.execute("""
+            update products
+            set stock = stock - ?
+            where id = ?
+            """, (quantity,product_id))
+
+            connection.commit()
+
+        except sqlite3.Error:
+            connection.rollback()
+            print("Database Error")
+
+        finally:
+            connection.close()
 
 
 def get_order_details(order_id):
@@ -118,3 +143,20 @@ def update_order_status(order_id, new_status):
 
         connection.commit()
         connection.close()
+
+
+def get_order_total(order_id):
+    connection = connect_db()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+    select sum(price * quantity) from order_items
+    where order_id = ?
+    """, (order_id,))
+
+    result = cursor.fetchone()
+    
+    connection.close()
+    
+    return result[0]
+    

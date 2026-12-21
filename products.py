@@ -63,3 +63,5 @@ def delete_product(product_id):
 
     connection.commit()
     connection.close()
+
+
