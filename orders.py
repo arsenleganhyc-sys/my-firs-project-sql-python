@@ -114,17 +114,24 @@ def get_order_details(order_id):
     cursor = connection.cursor()
 
     cursor.execute("""
+    select id,user_id,created_at,status from orders
+    where id = ?
+    """, (order_id,))
+
+    order_info = cursor.fetchone()
+
+    cursor.execute("""
     select order_items.product_id,products.name,order_items.quantity,order_items.price from order_items
     inner join products
         on order_items.product_id = products.id
     where order_items.order_id = ?
     """, (order_id,))
 
-    order = cursor.fetchall()
+    order_items = cursor.fetchall()
 
     connection.close()
 
-    return order
+    return order_info,order_items
 
 def update_order_status(order_id, new_status):
     connection = connect_db()

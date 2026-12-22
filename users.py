@@ -7,7 +7,7 @@ def get_users():
     connection = connect_db()
     cursor = connection.cursor()
 
-    cursor.execute("select * from users")
+    cursor.execute("select users.id, users.name, users.email, users.created_at from users")
 
     users = cursor.fetchall()
 
