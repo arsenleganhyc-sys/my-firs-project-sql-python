@@ -25,9 +25,11 @@ def create_order(user_id):
         """, (user_id,))
 
         connection.commit()
+        return True
     
     except sqlite3.IntegrityError:
         print("User dont found")
+        return False
 
     finally:
         connection.close()
@@ -39,7 +41,7 @@ def add_order_item(order_id,product_id,quantity):
     if quantity <= 0:
         print("Invalid quantity")
         connection.close()
-        return
+        return False
 
     cursor.execute("""
     select products.id from products
@@ -51,7 +53,7 @@ def add_order_item(order_id,product_id,quantity):
     if product is None:
         print("Product not found")
         connection.close()
-        return
+        return False
 
     cursor.execute("""
     select stock from products
@@ -63,7 +65,7 @@ def add_order_item(order_id,product_id,quantity):
     if quantity > stock[0]:
         connection.close()
         print("not in stock")
-        return
+        return False
 
     cursor.execute("""
     select orders.status from orders
@@ -75,38 +77,39 @@ def add_order_item(order_id,product_id,quantity):
     if order is None:
         print("order not found")
         connection.close()
-        return
+        return False
 
     if order[0] != "pending":
         print("order already completed")
         connection.close()
-        return
-    
-    else:
-        try:
-            cursor.execute("""
-                insert into order_items(order_id,product_id,quantity,price)
-                values (?,?,?, (
-                    select price
-                    from products
-                    where id = ?
-                ))
-            """, (order_id,product_id,quantity,product_id))
+        return False
 
-            cursor.execute("""
-            update products
-            set stock = stock - ?
-            where id = ?
-            """, (quantity,product_id))
+    try:
+        cursor.execute("""
+            insert into order_items(order_id,product_id,quantity,price)
+            values (?,?,?, (
+                select price
+                from products
+                where id = ?
+            ))
+        """, (order_id,product_id,quantity,product_id))
 
-            connection.commit()
+        cursor.execute("""
+        update products
+        set stock = stock - ?
+        where id = ?
+        """, (quantity,product_id))
 
-        except sqlite3.Error:
-            connection.rollback()
-            print("Database Error")
+        connection.commit()
+        return True
 
-        finally:
-            connection.close()
+    except sqlite3.Error:
+        connection.rollback()
+        print("Database Error")
+        return False
+
+    finally:
+        connection.close()
 
 
 def get_order_details(order_id):
@@ -119,6 +122,10 @@ def get_order_details(order_id):
     """, (order_id,))
 
     order_info = cursor.fetchone()
+
+    if order_info is None:
+        connection.close()
+        return None,None
 
     cursor.execute("""
     select order_items.product_id,products.name,order_items.quantity,order_items.price from order_items
@@ -157,13 +164,28 @@ def get_order_total(order_id):
     cursor = connection.cursor()
 
     cursor.execute("""
+    select id from orders
+    where id = ?
+    """, (order_id,))
+
+    result1 = cursor.fetchone()
+
+    if result1 is None:
+        connection.close()
+        return None
+
+    cursor.execute("""
     select sum(price * quantity) from order_items
     where order_id = ?
     """, (order_id,))
 
     result = cursor.fetchone()
-    
+
+    if result[0] is None:
+        connection.close()
+        return 0
+
     connection.close()
     
     return result[0]
-    
+        

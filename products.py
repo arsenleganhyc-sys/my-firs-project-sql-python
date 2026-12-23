@@ -1,3 +1,4 @@
+import sqlite3
 from database import connect_db
 
 def get_products():
@@ -16,23 +17,35 @@ def add_product(name,price,stock):
     connection = connect_db()
     cursor = connection.cursor()
 
-    if price <= 0:
-        connection.close()
-        print("Negative num")
-        return
-    else:
+    try:
+        if not name.strip():
+            connection.close()
+            print("Name is None")
+            return False
+        if price <= 0:
+            connection.close()
+            print("Negative num")
+            return False
         if stock < 0:
             connection.close()
             print("Negative num")
-            return
-        else:
-            cursor.execute("""
-            insert into products(name,price,stock)
-            values (?,?,?)
-            """, (name,price,stock))
+            return False
+        
+        cursor.execute("""
+        insert into products(name,price,stock)
+        values (?,?,?)
+        """, (name,price,stock))
 
-            connection.commit()
-            connection.close()
+        connection.commit()
+        return True
+
+    except sqlite3.Error:
+        connection.rollback()
+        print("Database Error")
+        return False
+
+    finally:
+        connection.close()
 
 def update_product(product_id,new_stock):
     connection = connect_db()
