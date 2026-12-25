@@ -5,13 +5,20 @@ def get_products():
     connection = connect_db()
     cursor = connection.cursor()
 
-    cursor.execute("select * from products")
+    try:
+        cursor.execute("select * from products")
 
-    products = cursor.fetchall()
+        products = cursor.fetchall()
 
-    connection.close()
+        return products
+    
+    except sqlite3.Error:
+        print("sql error")
+        connection.rollback()
+        return False
 
-    return products
+    finally:
+        connection.close()
 
 def add_product(name,price,stock):
     connection = connect_db()
@@ -19,15 +26,12 @@ def add_product(name,price,stock):
 
     try:
         if not name.strip():
-            connection.close()
-            print("Name is None")
+            print("Name is empty")
             return False
         if price <= 0:
-            connection.close()
             print("Negative num")
             return False
         if stock < 0:
-            connection.close()
             print("Negative num")
             return False
         
@@ -51,30 +55,71 @@ def update_product(product_id,new_stock):
     connection = connect_db()
     cursor = connection.cursor()
 
-    if new_stock < 0:
-        connection.close()
-        print("negative stock")
-        return
+    try:
+        if new_stock < 0:
+            print("negative stock")
+            return False
 
-    cursor.execute("""
-        update products
-        set stock = ?
+        cursor.execute("""
+        select id from products
         where id = ?
-    """, (new_stock, product_id))
+        """, (product_id,))
 
-    connection.commit()
-    connection.close()
+        result = cursor.fetchone()
+
+        if result is None:
+            print("Product not found")
+            return False
+
+        cursor.execute("""
+            update products
+            set stock = ?
+            where id = ?
+        """, (new_stock, product_id))
+
+        connection.commit()
+        return True
+
+    except sqlite3.Error:
+        print("sql Error")
+        connection.rollback()
+        return False
+
+    finally:
+        connection.close()
+
 
 def delete_product(product_id):
     connection = connect_db()
     cursor = connection.cursor()
 
-    cursor.execute("""
-        delete from products
+    try:
+        cursor.execute("""
+        select id from products
         where id = ?
-    """, (product_id,))
+        """, (product_id,))
 
-    connection.commit()
-    connection.close()
+        result = cursor.fetchone()
+
+        if result is None:
+            print("Product not found")
+            return False
+        
+        cursor.execute("""
+            delete from products
+            where id = ?
+        """, (product_id,))
+
+        connection.commit()
+        return True
+    
+    except sqlite3.Error:
+        print("sql Error")
+        connection.rollback()
+        return False
+
+    finally:
+        connection.close()
+
 
 
